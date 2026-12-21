@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         X大哥4.10版+收藏夹
 // @namespace    https://www.sehuatang.net
-// @version      4.18.0
+// @version      4.19.0
 // @description  98堂(原色花堂)官方脚本 高级搜索 作者追更 收藏追更/导出 图片分批懒加载 原图查看 橙金风UI
 // @author       98堂
 // @match        *://*.sehuatang.net/*
@@ -36,7 +36,7 @@
     "use strict";
 
     // #region 全局变量
-    const scriptVer = "v4.18.0";
+    const scriptVer = "v4.19.0";
     let activeTooltips = 0;
     let toastQueue = [];
     let isToastShowing = false;
@@ -3696,6 +3696,13 @@
         return String(folder).replace(/^\/+/, "");
     }
 
+    // 用于「给人看」的目录名：根目录不叫「/」，叫未分类，并带一个图标。
+    function formatFavoriteFolderLabel(folder) {
+        var raw = String(folder || "/");
+        if (raw === "/" || raw === "ALL") return raw === "ALL" ? "全部记录" : "📦 未分类";
+        return "📁 " + formatFolderName(raw);
+    }
+
     function normalizeFolderName(folder) {
         var name = String(folder || "").trim();
         if (!name) return "/";
@@ -3761,7 +3768,10 @@
             lastFolder = safeFolder;
             GM_setValue(favKeys.lastFolder, lastFolder);
             saveFavoriteData();
-            showToast("信息收藏成功", "success");
+            // 以前只说「信息收藏成功」，用户根本不知道进的是哪个目录
+            // （弹窗默认选中上次用过的目录，很容易在没留意的情况下收错）。
+            // 这里把目录名直接报出来。
+            showToast("⭐ 已收藏 → " + formatFavoriteFolderLabel(safeFolder), "success", 3200);
             return true;
         } catch (error) { errorLog("收藏请求失败:", error); showToast("网络请求异常，收藏失败", "error"); return false; }
     }
@@ -3856,7 +3866,7 @@
     }
 
     function removeThreadFavoriteUI() {
-        qsa("#bgshThreadUnfavorite, #bgshThreadFavoriteFloat").forEach(function(el) { el.remove(); });
+        qsa("#bgshThreadUnfavorite, #bgshThreadFavoriteFloat, #bgshThreadFavoriteFolder").forEach(function(el) { el.remove(); });
     }
 
     function renderThreadFavoriteState() {
@@ -3866,17 +3876,65 @@
         var current = getCurrentThreadFavorite();
         if (favoriteButton) favoriteButton.style.display = "none";
 
+        var rawFolder = current ? String(current[1].folder || "/") : "";
+        var folderLabel = current ? formatFolderName(rawFolder) : "";
+
+        // 帖子标题旁直接挂一个标签：已收藏于「xxx」。
+        // 以前只有侧栏按钮的一句「⭐ 已收藏」，目录名藏在 title 悬停提示里，
+        // 不悬停根本看不到，所以用户会说「不知道收藏到哪个文件夹了」。
+        var subject = qs("#thread_subject");
+        if (current && subject && subject.parentElement) {
+            var badge = createElement("span", { id: "bgshThreadFavoriteFolder", className: "bgsh-thread-fav-folder" });
+            badge.textContent = rawFolder === "/" ? "📦 已收藏 · 未分类" : "📁 已收藏于：" + folderLabel;
+            badge.title = "收藏目录：" + folderLabel + "；点击打开收藏夹";
+            Object.assign(badge.style, {
+                display: "inline-block",
+                marginLeft: "8px",
+                padding: "2px 10px",
+                borderRadius: "10px",
+                background: "#fff3e0",
+                color: "#e65100",
+                border: "1px solid #ffcc80",
+                fontSize: "12px",
+                fontWeight: "normal",
+                lineHeight: "1.6",
+                verticalAlign: "middle",
+                whiteSpace: "nowrap",
+                cursor: "pointer",
+                userSelect: "none"
+            });
+            addSafeEventListener(badge, "click", function(event) {
+                event.preventDefault();
+                event.stopPropagation();
+                window.open(baseURL + "/home.php?mod=space&do=favorite&view=me&type=thread", "_blank");
+            });
+            subject.parentElement.appendChild(badge);
+        }
+
         var toolbarButton = qs("#quickStarButton");
         if (!toolbarButton) return;
         if (current) {
-            var folder = formatFolderName(current[1].folder);
-            toolbarButton.textContent = "⭐ 已收藏";
-            toolbarButton.title = "已收藏至：" + folder + "；点击取消收藏";
+            // 侧栏按钮也把目录名写出来：⭐ 已收藏 · 📁 目录名
+            toolbarButton.textContent = "⭐ 已收藏 · " + formatFavoriteFolderLabel(rawFolder);
+            toolbarButton.title = "已收藏至：" + folderLabel + "；点击取消收藏";
             toolbarButton.dataset.favorited = "1";
+            toolbarButton.dataset.folder = folderLabel;
+            // 侧栏按钮默认定宽 108px，带上目录名会被省略号截掉 —— 收藏后放开宽度
+            toolbarButton.style.width = "auto";
+            toolbarButton.style.minWidth = "108px";
+            toolbarButton.style.maxWidth = "190px";
+            toolbarButton.style.paddingLeft = "8px";
+            toolbarButton.style.paddingRight = "8px";
         } else {
             toolbarButton.textContent = "☆ 收藏主题";
             toolbarButton.title = "收藏当前主题至指定目录";
             toolbarButton.dataset.favorited = "0";
+            delete toolbarButton.dataset.folder;
+            toolbarButton.style.width = "";
+            toolbarButton.style.minWidth = "";
+            toolbarButton.style.maxWidth = "";
+            toolbarButton.style.paddingLeft = "";
+            toolbarButton.style.paddingRight = "";
         }
     }
 
@@ -3941,7 +3999,7 @@
                 for (var j = 0; j < entries.length; j++) {
                     if (getFavoriteTid(entries[j][1]) === data.tid) { current = entries[j]; break; }
                 }
-                var button = createElement("button", { className: "bgsh-list-favorite", text: current ? "★" : "☆", title: current ? "已收藏，点击取消" : "快速收藏主题", attrs: { type: "button", "data-tid": data.tid } });
+                var button = createElement("button", { className: "bgsh-list-favorite", text: current ? "★" : "☆", title: current ? "已收藏至：" + formatFolderName(current[1].folder) + "，点击取消" : "快速收藏主题", attrs: { type: "button", "data-tid": data.tid } });
                 Object.assign(button.style, { marginRight: "5px", padding: "0 2px", border: "0", background: "transparent", color: current ? "#ff6600" : "#aaa", cursor: "pointer", fontSize: "17px", lineHeight: "1", verticalAlign: "middle" });
                 if (current) {
                     (function(favid) {

@@ -150,6 +150,15 @@ t("热门：不再往轮播里插 bar", code.indexOf('bgshHotOpenAll') === -1 ||
 t("热门：边栏调用在预览按钮之后", /createPreviewSizeAdjustButton\(\)\);[\s\S]{0,220}?appendHotTopicsButtons\(buttonContainer\);/.test(code));
 t("热门：屏蔽首页时不加按钮", /if \(!settings\.blockingIndex\) appendHotTopicsButtons/.test(code));
 
+// 4.19.0：收藏后看得到进了哪个目录
+t("目录显示：根目录叫未分类并带图标", /function formatFavoriteFolderLabel\(folder\)/.test(code) && /📦 未分类/.test(code));
+t("目录显示：收藏成功的 toast 报出目录名", /showToast\("⭐ 已收藏 → " \+ formatFavoriteFolderLabel\(safeFolder\)/.test(code));
+t("目录显示：标题旁出现「已收藏于：xxx」标签", /id: "bgshThreadFavoriteFolder"/.test(code) && /已收藏于：" \+ folderLabel/.test(code));
+t("目录显示：标签点击打开收藏夹", /addSafeEventListener\(badge, "click"/.test(code) && /home\.php\?mod=space&do=favorite&view=me&type=thread/.test(code));
+t("目录显示：渲染前清掉旧标签", /#bgshThreadUnfavorite, #bgshThreadFavoriteFloat, #bgshThreadFavoriteFolder/.test(code));
+t("目录显示：侧栏按钮带目录名并放开定宽", /"⭐ 已收藏 · " \+ formatFavoriteFolderLabel\(rawFolder\)/.test(code) && /toolbarButton\.style\.width = "auto";/.test(code));
+t("目录显示：列表星标 title 带目录", /"已收藏至：" \+ formatFolderName\(current\[1\]\.folder\)/.test(code));
+
 // 5) 版本一致性
 const v = (code.match(/^\/\/\s*@version\s+(\S+)/m) || [])[1];
 const sv = (code.match(/const scriptVer = "v([^"]+)";/) || [])[1];

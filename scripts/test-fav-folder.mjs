@@ -1,0 +1,154 @@
+// 「收藏后不知道进了哪个文件夹」的 DOM 级回归测试。
+// 用真实帖子页样本跑脚本，验证：
+//   1) 帖子已收藏在某个目录 → 标题旁出现「📁 已收藏于：xxx」标签，侧栏按钮也带目录名
+//   2) 收藏在根目录 → 显示「未分类」
+//   3) 没收藏 → 不出现标签，按钮仍是「☆ 收藏主题」
+//   4) 点标签 → 打开收藏夹页
+//   5) 在帖子页新收藏并新建目录 → toast 报出目录名，标签/按钮随即变成新目录，存储里 folder 正确
+import fs from 'fs';
+import { JSDOM } from 'jsdom';
+
+const FIX = 'scripts/fixtures/thread-page.html';
+if (!fs.existsSync(FIX)) {
+  console.log('SKIP: 缺少 scripts/fixtures/thread-page.html');
+  process.exit(0);
+}
+const html = new TextDecoder('gbk').decode(fs.readFileSync(FIX));
+const TID = '3850390';
+const URL0 = 'https://www.sehuatang.org/forum.php?mod=viewthread&tid=' + TID + '&page=1';
+const UID = '12345';
+const FAVS_KEY = 'bgsh_favs_' + UID;
+const FOLDERS_KEY = 'bgsh_folders_' + UID;
+const clone = v => (v === undefined ? v : JSON.parse(JSON.stringify(v)));
+
+let fails = 0;
+const check = (ok, msg) => { console.log((ok ? 'PASS ' : 'FAIL ') + msg); if (!ok) fails++; };
+
+async function boot(store, { favoriteReply } = {}) {
+  const dom = new JSDOM(html, { url: URL0, runScripts: 'outside-only', pretendToBeVisual: true });
+  const { window } = dom;
+  const errors = [];
+  const opened = [];
+  const GM = {
+    GM_getValue: (k, d) => (k in store ? clone(store[k]) : d),
+    GM_setValue: (k, v) => { store[k] = clone(v); },
+    GM_deleteValue: k => { delete store[k]; },
+    GM_listValues: () => Object.keys(store),
+    GM_registerMenuCommand: () => {},
+    GM_addValueChangeListener: () => 0,
+    GM_removeValueChangeListener: () => {},
+    GM_openInTab: () => null,
+    GM_xmlhttpRequest: () => {},
+    GM_info: { script: { version: 'test', name: 'X大哥' } },
+    GM_addStyle: css => { const s = window.document.createElement('style'); s.textContent = css; window.document.head.appendChild(s); return s; },
+  };
+  Object.assign(window, GM);
+  window.GM = { info: { script: { version: 'test', name: 'X大哥' } } };
+  window.discuz_uid = UID;
+  // 帖子页样本是游客视角（没有顶栏用户信息），脚本据此不创建侧栏的快捷收藏按钮。
+  // 这里补一个登录态顶栏，模拟真实已登录用户看到的样子。
+  const topbar = window.document.createElement('div');
+  topbar.className = 'vwmy';
+  topbar.innerHTML = '<a href="home.php?mod=space&uid=' + UID + '">测试用户</a>';
+  window.document.body.insertBefore(topbar, window.document.body.firstChild);
+  window.open = u => { opened.push(String(u)); return { focus() {} }; };
+  window.confirm = () => false;
+  window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} });
+  window.fetch = async (url) => {
+    const u = String(url && url.url ? url.url : url);
+    if (/ac=favorite/.test(u)) {
+      return { ok: true, status: 200, text: async () => favoriteReply || '<root><![CDATA[<div>收藏成功 favorite_998877</div>]]></root>' };
+    }
+    return { ok: true, status: 200, text: async () => '<html><body></body></html>' };
+  };
+  window.addEventListener('error', e => errors.push('error: ' + (e.message || e.error)));
+  try { window.eval(fs.readFileSync('x98t-plus.user.js', 'utf8')); }
+  catch (e) { errors.push('顶层异常: ' + (e && e.message)); }
+  await new Promise(r => setTimeout(r, 2500));
+  return { window, doc: window.document, errors, opened };
+}
+
+const entry = (folder) => ({ 555: { tid: TID, title: '【26.11.20女优动态】久远美绪宣布停更', url: '/forum.php?mod=viewthread&tid=' + TID, folder, processed: false, author: '' } });
+const wait = ms => new Promise(r => setTimeout(r, ms));
+
+// ===== 场景 1：收藏在「/影视资源」 =====
+{
+  const store = { bgsh_uid: UID, [FAVS_KEY]: entry('/影视资源'), [FOLDERS_KEY]: ['/', '/影视资源'] };
+  const { doc, errors, opened } = await boot(store);
+
+  const badge = doc.getElementById('bgshThreadFavoriteFolder');
+  check(!!badge, '场景1：标题旁出现收藏目录标签');
+  if (badge) {
+    check(/已收藏于/.test(badge.textContent) && /影视资源/.test(badge.textContent), '场景1：标签写明目录 —— ' + JSON.stringify(badge.textContent));
+    check(badge.parentElement === doc.querySelector('#thread_subject').parentElement, '场景1：标签挂在标题 h1.ts 里');
+    check(badge.previousElementSibling === doc.querySelector('#thread_subject'), '场景1：标签紧跟在 #thread_subject 后面');
+    opened.length = 0;
+    badge.click();
+    await wait(100);
+    check(opened.length === 1 && /home\.php\?mod=space&do=favorite/.test(opened[0]), '场景1：点标签打开收藏夹页 —— ' + opened[0]);
+  }
+  const btn = doc.getElementById('quickStarButton');
+  check(!!btn, '场景1：侧栏有收藏按钮');
+  if (btn) {
+    check(/影视资源/.test(btn.textContent) && /⭐/.test(btn.textContent), '场景1：侧栏按钮显示目录名 —— ' + JSON.stringify(btn.textContent));
+    check(/已收藏至：影视资源/.test(btn.title), '场景1：按钮 title 含目录');
+    check(btn.dataset.folder === '影视资源', '场景1：dataset.folder 记录目录');
+    check(btn.style.width === 'auto', '场景1：按钮放开定宽（避免目录名被省略号截断）');
+  }
+  check(errors.length === 0, '场景1：无运行时异常' + (errors.length ? '：' + errors[0] : ''));
+}
+
+// ===== 场景 2：收藏在根目录（未分类） =====
+{
+  const store = { bgsh_uid: UID, [FAVS_KEY]: entry('/'), [FOLDERS_KEY]: ['/', '/影视资源'] };
+  const { doc } = await boot(store);
+  const badge = doc.getElementById('bgshThreadFavoriteFolder');
+  check(!!badge && /未分类/.test(badge.textContent), '场景2：根目录显示「未分类」 —— ' + (badge ? badge.textContent : '(无)'));
+  const btn = doc.getElementById('quickStarButton');
+  check(!!btn && /未分类/.test(btn.textContent), '场景2：侧栏按钮也写「未分类」 —— ' + (btn ? btn.textContent : '(无)'));
+}
+
+// ===== 场景 3：没有收藏过 =====
+{
+  const store = { bgsh_uid: UID, [FAVS_KEY]: {}, [FOLDERS_KEY]: ['/', '/影视资源'] };
+  const { doc } = await boot(store);
+  check(!doc.getElementById('bgshThreadFavoriteFolder'), '场景3：未收藏时没有目录标签');
+  const btn = doc.getElementById('quickStarButton');
+  check(!!btn && /收藏主题/.test(btn.textContent) && !/影视资源/.test(btn.textContent), '场景3：按钮回到「☆ 收藏主题」 —— ' + (btn ? btn.textContent : '(无)'));
+}
+
+// ===== 场景 5：在帖子页新收藏，并新建目录 =====
+{
+  const store = { bgsh_uid: UID, [FAVS_KEY]: {}, [FOLDERS_KEY]: ['/', '/旧目录'] };
+  const { doc, errors } = await boot(store);
+  const btn = doc.getElementById('quickStarButton');
+  check(!!btn, '场景5：侧栏有收藏按钮');
+  btn.click();
+  await wait(300);
+  const input = doc.getElementById('bgshNewFolderInput');
+  const confirmBtn = doc.getElementById('bgshFavModalConfirm');
+  check(!!input && !!confirmBtn, '场景5：弹出收藏目录弹窗');
+  if (input && confirmBtn) {
+    input.value = '精选合集';
+    confirmBtn.click();
+    // toast 是排队逐个播的，收藏前可能还有一条别的提示占着队首 —— 轮询等它露出来
+    for (let i = 0; i < 40; i++) {
+      const seen = [...doc.querySelectorAll('.bgsh-toast')].some(t => /已收藏/.test(t.textContent));
+      if (seen) break;
+      await wait(200);
+    }
+    const badge = doc.getElementById('bgshThreadFavoriteFolder');
+    check(!!badge && /精选合集/.test(badge.textContent), '场景5：收藏后标签显示新目录 —— ' + (badge ? badge.textContent : '(无)'));
+    check(/精选合集/.test(btn.textContent), '场景5：收藏后按钮显示新目录 —— ' + JSON.stringify(btn.textContent));
+    const f = store[FAVS_KEY] && store[FAVS_KEY]['998877'];
+    check(!!f && f.folder === '/精选合集' && String(f.tid) === TID, '场景5：存储里 folder=/精选合集，tid 正确 —— ' + JSON.stringify(f && { tid: f.tid, folder: f.folder }));
+    check(Array.isArray(store[FOLDERS_KEY]) && store[FOLDERS_KEY].includes('/精选合集'), '场景5：新目录写入目录列表');
+    const toasts = [...doc.querySelectorAll('.bgsh-toast')].map(t => t.textContent.replace(/\s+/g, ' ').trim());
+    const favToast = toasts.find(t => /已收藏/.test(t)) || '';
+    check(/精选合集/.test(favToast), '场景5：toast 报出目录名 —— ' + JSON.stringify(toasts.join(' | ')));
+  }
+  check(errors.length === 0, '场景5：无运行时异常' + (errors.length ? '：' + errors[0] : ''));
+}
+
+console.log(fails ? `\nRESULT: ${fails} failed` : '\nRESULT: all passed');
+process.exit(fails ? 1 : 0);
