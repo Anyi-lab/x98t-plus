@@ -90,10 +90,10 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   const btn = doc.getElementById('quickStarButton');
   check(!!btn, '场景1：侧栏有收藏按钮');
   if (btn) {
-    check(/影视资源/.test(btn.textContent) && /⭐/.test(btn.textContent), '场景1：侧栏按钮显示目录名 —— ' + JSON.stringify(btn.textContent));
-    check(/已收藏至：影视资源/.test(btn.title), '场景1：按钮 title 含目录');
+    check(btn.textContent === '⭐ 影视资源', '场景1：侧栏按钮短文案「⭐ 目录名」 —— ' + JSON.stringify(btn.textContent));
+    check(/已收藏至：影视资源/.test(btn.title), '场景1：按钮 title 含完整说明');
     check(btn.dataset.folder === '影视资源', '场景1：dataset.folder 记录目录');
-    check(btn.style.width === 'auto', '场景1：按钮放开定宽（避免目录名被省略号截断）');
+    check(!btn.style.width && !btn.style.maxWidth, '场景1：不再单独放开宽度（保持整列等宽）');
   }
   check(errors.length === 0, '场景1：无运行时异常' + (errors.length ? '：' + errors[0] : ''));
 }
@@ -105,7 +105,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   const badge = doc.getElementById('bgshThreadFavoriteFolder');
   check(!!badge && /未分类/.test(badge.textContent), '场景2：根目录显示「未分类」 —— ' + (badge ? badge.textContent : '(无)'));
   const btn = doc.getElementById('quickStarButton');
-  check(!!btn && /未分类/.test(btn.textContent), '场景2：侧栏按钮也写「未分类」 —— ' + (btn ? btn.textContent : '(无)'));
+  check(!!btn && btn.textContent === '⭐ 未分类', '场景2：侧栏按钮为「⭐ 未分类」 —— ' + (btn ? btn.textContent : '(无)'));
 }
 
 // ===== 场景 3：没有收藏过 =====
@@ -139,7 +139,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     }
     const badge = doc.getElementById('bgshThreadFavoriteFolder');
     check(!!badge && /精选合集/.test(badge.textContent), '场景5：收藏后标签显示新目录 —— ' + (badge ? badge.textContent : '(无)'));
-    check(/精选合集/.test(btn.textContent), '场景5：收藏后按钮显示新目录 —— ' + JSON.stringify(btn.textContent));
+    check(btn.textContent === '⭐ 精选合集', '场景5：收藏后按钮显示新目录 —— ' + JSON.stringify(btn.textContent));
     const f = store[FAVS_KEY] && store[FAVS_KEY]['998877'];
     check(!!f && f.folder === '/精选合集' && String(f.tid) === TID, '场景5：存储里 folder=/精选合集，tid 正确 —— ' + JSON.stringify(f && { tid: f.tid, folder: f.folder }));
     check(Array.isArray(store[FOLDERS_KEY]) && store[FOLDERS_KEY].includes('/精选合集'), '场景5：新目录写入目录列表');
@@ -148,6 +148,20 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     check(/精选合集/.test(favToast), '场景5：toast 报出目录名 —— ' + JSON.stringify(toasts.join(' | ')));
   }
   check(errors.length === 0, '场景5：无运行时异常' + (errors.length ? '：' + errors[0] : ''));
+}
+
+// ===== 场景 6：超长目录名 —— 按钮仍是短文案，完整名在 title 里 =====
+{
+  const longName = '这是一个特别特别长的目录名字用来测试省略号';
+  const store = { bgsh_uid: UID, [FAVS_KEY]: entry('/' + longName), [FOLDERS_KEY]: ['/', '/' + longName] };
+  const { doc, errors } = await boot(store);
+  const btn = doc.getElementById('quickStarButton');
+  check(!!btn && btn.textContent === '⭐ ' + longName, '场景6：按钮文案为「⭐ 目录名」');
+  check(!!btn && btn.title.includes(longName) && /取消收藏/.test(btn.title), '场景6：完整目录名在 title 里');
+  check(!!btn && !btn.style.width && !btn.style.maxWidth, '场景6：不放开宽度（超长由 CSS 省略号处理）');
+  const badge = doc.getElementById('bgshThreadFavoriteFolder');
+  check(!!badge && badge.textContent.includes(longName), '场景6：标题旁标签仍写完整目录名');
+  check(errors.length === 0, '场景6：无运行时异常' + (errors.length ? '：' + errors[0] : ''));
 }
 
 console.log(fails ? `\nRESULT: ${fails} failed` : '\nRESULT: all passed');

@@ -1,0 +1,56 @@
+diff --git a/x98t-plus.user.js b/x98t-plus.user.js
+index 22c07c4..c2a79b4 100644
+--- a/x98t-plus.user.js
++++ b/x98t-plus.user.js
+@@ -1,7 +1,7 @@
+ // ==UserScript==
+ // @name         X大哥4.10版+收藏夹
+ // @namespace    https://www.sehuatang.net
+-// @version      4.19.0
++// @version      4.19.1
+ // @description  98堂(原色花堂)官方脚本 高级搜索 作者追更 收藏追更/导出 图片分批懒加载 原图查看 橙金风UI
+ // @author       98堂
+ // @match        *://*.sehuatang.net/*
+@@ -36,7 +36,7 @@
+     "use strict";
+ 
+     // #region 全局变量
+-    const scriptVer = "v4.19.0";
++    const scriptVer = "v4.19.1";
+     let activeTooltips = 0;
+     let toastQueue = [];
+     let isToastShowing = false;
+@@ -3914,27 +3914,20 @@
+         var toolbarButton = qs("#quickStarButton");
+         if (!toolbarButton) return;
+         if (current) {
+-            // 侧栏按钮也把目录名写出来：⭐ 已收藏 · 📁 目录名
+-            toolbarButton.textContent = "⭐ 已收藏 · " + formatFavoriteFolderLabel(rawFolder);
++            // 按钮文案压短成「⭐ 目录名」：既能看出收藏进了哪个目录，
++            // 又不破坏侧栏一列按钮 108px 等宽的整齐观感。
++            // （之前写成「⭐ 已收藏 · 📁 目录名」还放开了宽度，结果单独一个
++            // 按钮宽出一大截，在整列里很突兀。）
++            // 根目录显示「⭐ 未分类」；超长目录名由 CSS 省略号截断，完整名在 title 里。
++            toolbarButton.textContent = "⭐ " + (rawFolder === "/" ? "未分类" : folderLabel);
+             toolbarButton.title = "已收藏至：" + folderLabel + "；点击取消收藏";
+             toolbarButton.dataset.favorited = "1";
+             toolbarButton.dataset.folder = folderLabel;
+-            // 侧栏按钮默认定宽 108px，带上目录名会被省略号截掉 —— 收藏后放开宽度
+-            toolbarButton.style.width = "auto";
+-            toolbarButton.style.minWidth = "108px";
+-            toolbarButton.style.maxWidth = "190px";
+-            toolbarButton.style.paddingLeft = "8px";
+-            toolbarButton.style.paddingRight = "8px";
+         } else {
+             toolbarButton.textContent = "☆ 收藏主题";
+             toolbarButton.title = "收藏当前主题至指定目录";
+             toolbarButton.dataset.favorited = "0";
+             delete toolbarButton.dataset.folder;
+-            toolbarButton.style.width = "";
+-            toolbarButton.style.minWidth = "";
+-            toolbarButton.style.maxWidth = "";
+-            toolbarButton.style.paddingLeft = "";
+-            toolbarButton.style.paddingRight = "";
+         }
+     }
+ 
