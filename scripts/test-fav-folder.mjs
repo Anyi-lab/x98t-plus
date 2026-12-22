@@ -90,10 +90,26 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   const btn = doc.getElementById('quickStarButton');
   check(!!btn, '场景1：侧栏有收藏按钮');
   if (btn) {
-    check(btn.textContent === '⭐ 影视资源', '场景1：侧栏按钮短文案「⭐ 目录名」 —— ' + JSON.stringify(btn.textContent));
+    check(btn.textContent === '⭐ 已收藏', '场景1：侧栏按钮固定文案「⭐ 已收藏」 —— ' + JSON.stringify(btn.textContent));
     check(/已收藏至：影视资源/.test(btn.title), '场景1：按钮 title 含完整说明');
     check(btn.dataset.folder === '影视资源', '场景1：dataset.folder 记录目录');
-    check(!btn.style.width && !btn.style.maxWidth, '场景1：不再单独放开宽度（保持整列等宽）');
+    check(!btn.style.width && !btn.style.maxWidth, '场景1：不单独放开宽度（保持整列等宽）');
+    const strip = doc.getElementById('bgshThreadFavoriteStrip');
+    check(!!strip, '场景1：按钮正下方出现目录条');
+    if (strip) {
+      check(strip.textContent === '📁 影视资源', '场景1：目录条写明目录 —— ' + JSON.stringify(strip.textContent));
+      check(strip.previousElementSibling === btn, '场景1：目录条紧跟在收藏按钮后面');
+      check(strip.parentElement === btn.parentElement, '场景1：目录条和按钮在同一列（.bgsh-toolbar）');
+      check(strip.style.width === '108px' && strip.style.maxWidth === '108px', '场景1：目录条与按钮同宽 108px');
+      const bg = (strip.style.background || strip.style.backgroundColor || '').toLowerCase();
+      const fg = (strip.style.color || '').toLowerCase();
+      check(/ffe2b8|rgb\(255,\s*226,\s*184\)/.test(bg) && /8a4b00|rgb\(138,\s*75,\s*0\)/.test(fg), '场景1：目录条颜色加深（橙底深橙字） bg=' + bg + ' fg=' + fg);
+      check(/点击打开收藏夹/.test(strip.title), '场景1：目录条 title 提示可点开收藏夹');
+      opened.length = 0;
+      strip.click();
+      await wait(100);
+      check(opened.length === 1 && /home\.php\?mod=space&do=favorite/.test(opened[0]), '场景1：点目录条打开收藏夹');
+    }
   }
   check(errors.length === 0, '场景1：无运行时异常' + (errors.length ? '：' + errors[0] : ''));
 }
@@ -105,7 +121,9 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   const badge = doc.getElementById('bgshThreadFavoriteFolder');
   check(!!badge && /未分类/.test(badge.textContent), '场景2：根目录显示「未分类」 —— ' + (badge ? badge.textContent : '(无)'));
   const btn = doc.getElementById('quickStarButton');
-  check(!!btn && btn.textContent === '⭐ 未分类', '场景2：侧栏按钮为「⭐ 未分类」 —— ' + (btn ? btn.textContent : '(无)'));
+  check(!!btn && btn.textContent === '⭐ 已收藏', '场景2：侧栏按钮固定「⭐ 已收藏」 —— ' + (btn ? btn.textContent : '(无)'));
+  const strip2 = doc.getElementById('bgshThreadFavoriteStrip');
+  check(!!strip2 && strip2.textContent === '📦 未分类', '场景2：根目录时目录条显示「📦 未分类」 —— ' + (strip2 ? strip2.textContent : '(无)'));
 }
 
 // ===== 场景 3：没有收藏过 =====
@@ -113,6 +131,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   const store = { bgsh_uid: UID, [FAVS_KEY]: {}, [FOLDERS_KEY]: ['/', '/影视资源'] };
   const { doc } = await boot(store);
   check(!doc.getElementById('bgshThreadFavoriteFolder'), '场景3：未收藏时没有目录标签');
+  check(!doc.getElementById('bgshThreadFavoriteStrip'), '场景3：未收藏时没有目录条');
   const btn = doc.getElementById('quickStarButton');
   check(!!btn && /收藏主题/.test(btn.textContent) && !/影视资源/.test(btn.textContent), '场景3：按钮回到「☆ 收藏主题」 —— ' + (btn ? btn.textContent : '(无)'));
 }
@@ -139,7 +158,9 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     }
     const badge = doc.getElementById('bgshThreadFavoriteFolder');
     check(!!badge && /精选合集/.test(badge.textContent), '场景5：收藏后标签显示新目录 —— ' + (badge ? badge.textContent : '(无)'));
-    check(btn.textContent === '⭐ 精选合集', '场景5：收藏后按钮显示新目录 —— ' + JSON.stringify(btn.textContent));
+    check(btn.textContent === '⭐ 已收藏', '场景5：收藏后按钮固定「⭐ 已收藏」 —— ' + JSON.stringify(btn.textContent));
+    const strip5 = doc.getElementById('bgshThreadFavoriteStrip');
+    check(!!strip5 && strip5.textContent === '📁 精选合集', '场景5：收藏后目录条显示新目录 —— ' + (strip5 ? strip5.textContent : '(无)'));
     const f = store[FAVS_KEY] && store[FAVS_KEY]['998877'];
     check(!!f && f.folder === '/精选合集' && String(f.tid) === TID, '场景5：存储里 folder=/精选合集，tid 正确 —— ' + JSON.stringify(f && { tid: f.tid, folder: f.folder }));
     check(Array.isArray(store[FOLDERS_KEY]) && store[FOLDERS_KEY].includes('/精选合集'), '场景5：新目录写入目录列表');
@@ -156,9 +177,12 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   const store = { bgsh_uid: UID, [FAVS_KEY]: entry('/' + longName), [FOLDERS_KEY]: ['/', '/' + longName] };
   const { doc, errors } = await boot(store);
   const btn = doc.getElementById('quickStarButton');
-  check(!!btn && btn.textContent === '⭐ ' + longName, '场景6：按钮文案为「⭐ 目录名」');
+  check(!!btn && btn.textContent === '⭐ 已收藏', '场景6：按钮文案固定「⭐ 已收藏」');
   check(!!btn && btn.title.includes(longName) && /取消收藏/.test(btn.title), '场景6：完整目录名在 title 里');
   check(!!btn && !btn.style.width && !btn.style.maxWidth, '场景6：不放开宽度（超长由 CSS 省略号处理）');
+  const strip6 = doc.getElementById('bgshThreadFavoriteStrip');
+  check(!!strip6 && strip6.textContent === '📁 ' + longName, '场景6：目录条写完整目录名（由 CSS 省略号截断）');
+  check(!!strip6 && strip6.title.includes(longName), '场景6：目录条 title 含完整目录名');
   const badge = doc.getElementById('bgshThreadFavoriteFolder');
   check(!!badge && badge.textContent.includes(longName), '场景6：标题旁标签仍写完整目录名');
   check(errors.length === 0, '场景6：无运行时异常' + (errors.length ? '：' + errors[0] : ''));

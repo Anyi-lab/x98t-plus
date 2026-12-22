@@ -156,7 +156,10 @@ t("目录显示：收藏成功的 toast 报出目录名", /showToast\("⭐ 已�
 t("目录显示：标题旁出现「已收藏于：xxx」标签", /id: "bgshThreadFavoriteFolder"/.test(code) && /已收藏于：" \+ folderLabel/.test(code));
 t("目录显示：标签点击打开收藏夹", /addSafeEventListener\(badge, "click"/.test(code) && /home\.php\?mod=space&do=favorite&view=me&type=thread/.test(code));
 t("目录显示：渲染前清掉旧标签", /#bgshThreadUnfavorite, #bgshThreadFavoriteFloat, #bgshThreadFavoriteFolder/.test(code));
-t("目录显示：侧栏按钮短文案「⭐ 目录名」且不再放开定宽", /"⭐ " \+ \(rawFolder === "\/" \? "未分类" : folderLabel\)/.test(code) && code.indexOf('toolbarButton.style.width = "auto";') === -1);
+t("目录显示：侧栏按钮固定「⭐ 已收藏」", /toolbarButton\.textContent = "⭐ 已收藏";/.test(code));
+t("目录显示：按钮下方目录条（同宽 108px、加深配色）", /function insertFavoriteFolderStrip\(toolbarButton, rawFolder, folderLabel\)/.test(code) && /background: "#ffe2b8"/.test(code) && /color: "#8a4b00"/.test(code) && /width: "108px"/.test(code));
+t("目录显示：目录条点击打开收藏夹", /addSafeEventListener\(strip, "click"/.test(code));
+t("目录显示：渲染前清掉旧目录条", /#bgshThreadFavoriteStrip/.test(code));
 t("目录显示：列表星标 title 带目录", /"已收藏至：" \+ formatFolderName\(current\[1\]\.folder\)/.test(code));
 
 // 5) 版本一致性

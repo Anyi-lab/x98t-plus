@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         X大哥4.10版+收藏夹
 // @namespace    https://www.sehuatang.net
-// @version      4.19.1
+// @version      4.20.0
 // @description  98堂(原色花堂)官方脚本 高级搜索 作者追更 收藏追更/导出 图片分批懒加载 原图查看 橙金风UI
 // @author       98堂
 // @match        *://*.sehuatang.net/*
@@ -36,7 +36,7 @@
     "use strict";
 
     // #region 全局变量
-    const scriptVer = "v4.19.1";
+    const scriptVer = "v4.20.0";
     let activeTooltips = 0;
     let toastQueue = [];
     let isToastShowing = false;
@@ -3866,7 +3866,7 @@
     }
 
     function removeThreadFavoriteUI() {
-        qsa("#bgshThreadUnfavorite, #bgshThreadFavoriteFloat, #bgshThreadFavoriteFolder").forEach(function(el) { el.remove(); });
+        qsa("#bgshThreadUnfavorite, #bgshThreadFavoriteFloat, #bgshThreadFavoriteFolder, #bgshThreadFavoriteStrip").forEach(function(el) { el.remove(); });
     }
 
     function renderThreadFavoriteState() {
@@ -3914,21 +3914,69 @@
         var toolbarButton = qs("#quickStarButton");
         if (!toolbarButton) return;
         if (current) {
-            // 按钮文案压短成「⭐ 目录名」：既能看出收藏进了哪个目录，
-            // 又不破坏侧栏一列按钮 108px 等宽的整齐观感。
-            // （之前写成「⭐ 已收藏 · 📁 目录名」还放开了宽度，结果单独一个
-            // 按钮宽出一大截，在整列里很突兀。）
-            // 根目录显示「⭐ 未分类」；超长目录名由 CSS 省略号截断，完整名在 title 里。
-            toolbarButton.textContent = "⭐ " + (rawFolder === "/" ? "未分类" : folderLabel);
+            // 按钮文案固定为「⭐ 已收藏」—— 整列 108px 等宽、文案不随目录名变，
+            // 观感最整齐。目录名不再挤进按钮，而是单独成一条窄条挂在按钮正下方
+            // （见下面 insertFavoriteFolderStrip）。
+            toolbarButton.textContent = "⭐ 已收藏";
             toolbarButton.title = "已收藏至：" + folderLabel + "；点击取消收藏";
             toolbarButton.dataset.favorited = "1";
             toolbarButton.dataset.folder = folderLabel;
+            insertFavoriteFolderStrip(toolbarButton, rawFolder, folderLabel);
         } else {
             toolbarButton.textContent = "☆ 收藏主题";
             toolbarButton.title = "收藏当前主题至指定目录";
             toolbarButton.dataset.favorited = "0";
             delete toolbarButton.dataset.folder;
         }
+    }
+
+    // 侧栏「⭐ 已收藏」按钮正下方的一条目录窄条：
+    //   - 宽度与按钮一致（108px），字号小一号，颜色比按钮深一档（橙底深橙字），
+    //     一眼能看清是哪个目录，又不会抢主按钮的注意力；
+    //   - 悬停显示完整目录名，点击打开收藏夹；
+    //   - 超长目录名由 CSS 省略号截断，完整名在 title 和悬停提示里。
+    function insertFavoriteFolderStrip(toolbarButton, rawFolder, folderLabel) {
+        if (!toolbarButton || !toolbarButton.parentElement) return;
+        var strip = createElement("div", { id: "bgshThreadFavoriteStrip", className: "bgsh-fav-folder-strip" });
+        var isRoot = rawFolder === "/";
+        strip.textContent = (isRoot ? "📦 " : "📁 ") + (isRoot ? "未分类" : folderLabel);
+        strip.title = "收藏目录：" + folderLabel + "；点击打开收藏夹";
+        strip.dataset.full = "📁 " + folderLabel + " · 点击打开收藏夹";
+        Object.assign(strip.style, {
+            width: "108px",
+            minWidth: "108px",
+            maxWidth: "108px",
+            marginTop: "-2px",
+            padding: "3px 8px 4px",
+            borderRadius: "8px",
+            background: "#ffe2b8",
+            border: "1px solid #f5a623",
+            color: "#8a4b00",
+            fontSize: "11px",
+            fontWeight: "600",
+            lineHeight: "1.35",
+            textAlign: "center",
+            whiteSpace: "nowrap",
+            overflow: "hidden",
+            textOverflow: "ellipsis",
+            cursor: "pointer",
+            userSelect: "none",
+            position: "relative"
+        });
+        addSafeEventListener(strip, "mouseenter", function() {
+            strip.style.background = "#ffd79a";
+            strip.style.borderColor = "#e08a00";
+        });
+        addSafeEventListener(strip, "mouseleave", function() {
+            strip.style.background = "#ffe2b8";
+            strip.style.borderColor = "#f5a623";
+        });
+        addSafeEventListener(strip, "click", function(event) {
+            event.preventDefault();
+            event.stopPropagation();
+            window.open(baseURL + "/home.php?mod=space&do=favorite&view=me&type=thread", "_blank");
+        });
+        toolbarButton.parentElement.insertBefore(strip, toolbarButton.nextSibling);
     }
 
     function initThreadFavorite() {
