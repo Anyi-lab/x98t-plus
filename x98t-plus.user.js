@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         X大哥4.10版+收藏夹
 // @namespace    https://www.sehuatang.net
-// @version      4.20.0
+// @version      4.20.1
 // @description  98堂(原色花堂)官方脚本 高级搜索 作者追更 收藏追更/导出 图片分批懒加载 原图查看 橙金风UI
 // @author       98堂
 // @match        *://*.sehuatang.net/*
@@ -36,7 +36,7 @@
     "use strict";
 
     // #region 全局变量
-    const scriptVer = "v4.20.0";
+    const scriptVer = "v4.20.1";
     let activeTooltips = 0;
     let toastQueue = [];
     let isToastShowing = false;
@@ -1401,6 +1401,42 @@
             .bgsh-toolbar .bgsh-customBtn:active {
                 transform: scale(0.96);
             }
+            /* 收藏目录条：挂在「⭐ 已收藏」按钮正下方的一条窄条。
+               宽度与按钮一致、字号小一号、橙底深橙字；用 !important 压过
+               站点/主题可能加在 div 上的样式。 */
+            .bgsh-toolbar .bgsh-fav-folder-strip {
+                width: 108px !important;
+                min-width: 108px !important;
+                max-width: 108px !important;
+                box-sizing: border-box !important;
+                margin: -2px 0 0 0 !important;
+                padding: 4px 8px 5px !important;
+                border-radius: 8px !important;
+                background: #ffe2b8 !important;
+                border: 1px solid #f5a623 !important;
+                color: #8a4b00 !important;
+                font-size: 11px !important;
+                font-weight: 600 !important;
+                line-height: 1.35 !important;
+                text-align: center !important;
+                white-space: nowrap !important;
+                overflow: hidden !important;
+                text-overflow: ellipsis !important;
+                cursor: pointer !important;
+                user-select: none !important;
+                position: relative !important;
+                display: block !important;
+                flex: 0 0 auto !important;
+                box-shadow: none !important;
+                transition: background .2s ease, border-color .2s ease !important;
+            }
+            .bgsh-toolbar .bgsh-fav-folder-strip:hover {
+                background: #ffd79a !important;
+                border-color: #e08a00 !important;
+            }
+            .bgsh-toolbar .bgsh-fav-folder-strip:active {
+                transform: scale(0.97);
+            }
             .bgsh-toolbar::-webkit-scrollbar { width: 3px; }
             .bgsh-toolbar::-webkit-scrollbar-thumb {
                 background: var(--bgsh-primary);
@@ -2689,6 +2725,13 @@
                     padding: 4px 6px;
                     font-size: 11px;
                 }
+                .bgsh-toolbar .bgsh-fav-folder-strip {
+                    width: 88px !important;
+                    min-width: 88px !important;
+                    max-width: 88px !important;
+                    padding: 3px 6px 4px !important;
+                    font-size: 10px !important;
+                }
                 .bgsh-search-input-group { flex-wrap: wrap; }
                 .bgsh-search-input { height: 40px; font-size: 14px; }
                 .bgsh-search-go { height: 40px; padding: 0 20px; }
@@ -3942,35 +3985,12 @@
         strip.textContent = (isRoot ? "📦 " : "📁 ") + (isRoot ? "未分类" : folderLabel);
         strip.title = "收藏目录：" + folderLabel + "；点击打开收藏夹";
         strip.dataset.full = "📁 " + folderLabel + " · 点击打开收藏夹";
-        Object.assign(strip.style, {
-            width: "108px",
-            minWidth: "108px",
-            maxWidth: "108px",
-            marginTop: "-2px",
-            padding: "3px 8px 4px",
-            borderRadius: "8px",
-            background: "#ffe2b8",
-            border: "1px solid #f5a623",
-            color: "#8a4b00",
-            fontSize: "11px",
-            fontWeight: "600",
-            lineHeight: "1.35",
-            textAlign: "center",
-            whiteSpace: "nowrap",
-            overflow: "hidden",
-            textOverflow: "ellipsis",
-            cursor: "pointer",
-            userSelect: "none",
-            position: "relative"
-        });
-        addSafeEventListener(strip, "mouseenter", function() {
-            strip.style.background = "#ffd79a";
-            strip.style.borderColor = "#e08a00";
-        });
-        addSafeEventListener(strip, "mouseleave", function() {
-            strip.style.background = "#ffe2b8";
-            strip.style.borderColor = "#f5a623";
-        });
+        // 样式走 CSS 类（见 addStyles 里的 .bgsh-fav-folder-strip），
+        // 不再用内联 style：站点/主题的 !important 规则会把内联样式盖掉，
+        // 结果目录条被压成一条贴着按钮的细线（截图里那样）。
+        strip.style.width = "108px";
+        strip.style.minWidth = "108px";
+        strip.style.maxWidth = "108px";
         addSafeEventListener(strip, "click", function(event) {
             event.preventDefault();
             event.stopPropagation();

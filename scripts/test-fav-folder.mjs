@@ -101,9 +101,15 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
       check(strip.previousElementSibling === btn, '场景1：目录条紧跟在收藏按钮后面');
       check(strip.parentElement === btn.parentElement, '场景1：目录条和按钮在同一列（.bgsh-toolbar）');
       check(strip.style.width === '108px' && strip.style.maxWidth === '108px', '场景1：目录条与按钮同宽 108px');
-      const bg = (strip.style.background || strip.style.backgroundColor || '').toLowerCase();
-      const fg = (strip.style.color || '').toLowerCase();
-      check(/ffe2b8|rgb\(255,\s*226,\s*184\)/.test(bg) && /8a4b00|rgb\(138,\s*75,\s*0\)/.test(fg), '场景1：目录条颜色加深（橙底深橙字） bg=' + bg + ' fg=' + fg);
+      // 样式走 CSS 类（内联样式会被站点/主题的 !important 盖掉，目录条会被压成一条细线）
+      check(strip.className.includes('bgsh-fav-folder-strip'), '场景1：目录条用 CSS 类 bgsh-fav-folder-strip');
+      const css = [...doc.querySelectorAll('style')].map(x => x.textContent).join('\n');
+      check(/\.bgsh-fav-folder-strip\s*\{[^}]*background:\s*#ffe2b8\s*!important/.test(css), '场景1：CSS 里目录条底色 #ffe2b8（!important）');
+      check(/\.bgsh-fav-folder-strip\s*\{[^}]*color:\s*#8a4b00\s*!important/.test(css), '场景1：CSS 里目录条文字 #8a4b00（!important）');
+      check(/\.bgsh-fav-folder-strip\s*\{[^}]*border:\s*1px solid #f5a623\s*!important/.test(css), '场景1：CSS 里目录条描边 #f5a623（!important）');
+      check(/\.bgsh-fav-folder-strip\s*\{[^}]*padding:\s*4px 8px 5px\s*!important/.test(css), '场景1：CSS 里目录条有足够内边距（不会被压成细线）');
+      check(/\.bgsh-fav-folder-strip\s*\{[^}]*display:\s*block\s*!important/.test(css), '场景1：CSS 里目录条 display:block');
+      check(!strip.style.background && !strip.style.color, '场景1：目录条不再依赖内联颜色（避免被覆盖）');
       check(/点击打开收藏夹/.test(strip.title), '场景1：目录条 title 提示可点开收藏夹');
       opened.length = 0;
       strip.click();
@@ -186,6 +192,16 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   const badge = doc.getElementById('bgshThreadFavoriteFolder');
   check(!!badge && badge.textContent.includes(longName), '场景6：标题旁标签仍写完整目录名');
   check(errors.length === 0, '场景6：无运行时异常' + (errors.length ? '：' + errors[0] : ''));
+}
+
+// ===== 场景 7：目录条样式在 CSS 里（含移动端 88px 同宽） =====
+{
+  const store = { bgsh_uid: UID, [FAVS_KEY]: entry('/技术类'), [FOLDERS_KEY]: ['/', '/技术类'] };
+  const { doc } = await boot(store);
+  const css = [...doc.querySelectorAll('style')].map(x => x.textContent).join('\n');
+  check(/\.bgsh-toolbar \.bgsh-fav-folder-strip\s*\{[^}]*width:\s*108px\s*!important/.test(css), '场景7：桌面端目录条宽 108px（!important）');
+  check(/\.bgsh-toolbar \.bgsh-fav-folder-strip\s*\{[^}]*width:\s*88px\s*!important/.test(css), '场景7：移动端目录条宽 88px（!important）');
+  check(/\.bgsh-fav-folder-strip:hover\s*\{[^}]*background:\s*#ffd79a\s*!important/.test(css), '场景7：悬停加深 #ffd79a');
 }
 
 console.log(fails ? `\nRESULT: ${fails} failed` : '\nRESULT: all passed');

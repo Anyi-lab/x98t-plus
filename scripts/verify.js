@@ -157,7 +157,9 @@ t("目录显示：标题旁出现「已收藏于：xxx」标签", /id: "bgshThre
 t("目录显示：标签点击打开收藏夹", /addSafeEventListener\(badge, "click"/.test(code) && /home\.php\?mod=space&do=favorite&view=me&type=thread/.test(code));
 t("目录显示：渲染前清掉旧标签", /#bgshThreadUnfavorite, #bgshThreadFavoriteFloat, #bgshThreadFavoriteFolder/.test(code));
 t("目录显示：侧栏按钮固定「⭐ 已收藏」", /toolbarButton\.textContent = "⭐ 已收藏";/.test(code));
-t("目录显示：按钮下方目录条（同宽 108px、加深配色）", /function insertFavoriteFolderStrip\(toolbarButton, rawFolder, folderLabel\)/.test(code) && /background: "#ffe2b8"/.test(code) && /color: "#8a4b00"/.test(code) && /width: "108px"/.test(code));
+t("目录显示：按钮下方目录条（CSS 类，!important 压过站点样式）", /function insertFavoriteFolderStrip\(toolbarButton, rawFolder, folderLabel\)/.test(code) && /\.bgsh-toolbar \.bgsh-fav-folder-strip \{[\s\S]{0,600}?background: #ffe2b8 !important;/.test(code) && /\.bgsh-toolbar \.bgsh-fav-folder-strip \{[\s\S]{0,600}?color: #8a4b00 !important;/.test(code));
+t("目录显示：目录条不再用内联颜色（会被覆盖）", code.indexOf('strip.style.background') === -1 && code.indexOf('strip.style.color') === -1);
+t("目录显示：移动端目录条 88px 同宽", /\.bgsh-toolbar \.bgsh-fav-folder-strip \{[\s\S]{0,120}?width: 88px !important;/.test(code));
 t("目录显示：目录条点击打开收藏夹", /addSafeEventListener\(strip, "click"/.test(code));
 t("目录显示：渲染前清掉旧目录条", /#bgshThreadFavoriteStrip/.test(code));
 t("目录显示：列表星标 title 带目录", /"已收藏至：" \+ formatFolderName\(current\[1\]\.folder\)/.test(code));
